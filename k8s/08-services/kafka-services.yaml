@@ -1,0 +1,41 @@
+# =========================================================
+# NodePort Service for Kafka (External Access)
+# =========================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-external                # Service name for external access
+  namespace: sim-swap                 # Namespace for deployment
+spec:
+  type: NodePort                      # Exposes Kafka externally via NodePort
+  selector:
+    app: kafka                        # Selects Kafka pods
+  ports:
+    - name: kafka                      # Port name
+      protocol: TCP
+      port: 9094                       # Cluster IP port
+      targetPort: 9094                 # Container port
+      nodePort: 30092                 # NodePort for external access
+
+---
+# =========================================================
+# ClusterIP Service for Kafka (Internal Access)
+# =========================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-internal                # Internal service for Kafka communication
+  namespace: sim-swap                 # Namespace for deployment
+spec:
+  type: ClusterIP                      # Internal-only service
+  selector:
+    app: kafka                         # Selects Kafka pods
+  ports:
+    - name: broker
+      protocol: TCP
+      port: 9092
+      targetPort: 9092
+    - name: controller
+      protocol: TCP
+      port: 9093
+      targetPort: 9093

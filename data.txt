@@ -1,0 +1,27 @@
+=> Data Management Information
+
+# Database Type: PostgreSQL
+# Database Version: 16
+# Database Name (POSTGRES_DB): SIM_SWAP
+
+=> Connection Information
+# This is an internal, cluster-only service and is not exposed to the public internet.
+# Connection Address (Host): postgres
+# Namespace: sim-swap
+# Port: 5432
+# Service Type: ClusterIP
+
+=> Authorization Credentials
+# PostgreSQL Credentials
+	. POSTGRES_USER: postgres
+	. POSTGRES_PASSWORD: mysecret
+
+# PgBouncer Credentials
+	. PGBOUNCER_USER: eventuser
+	. PGBOUNCER_PASSWORD: eventpass
+
+=> Other Necessary Details
+# The database runs in a container using a custom Docker image (my-postgres:latest)
+# based on the official postgres:16 image.
+# Data is persisted using a PersistentVolumeClaim named 'pgdata-pvc',
+# mounted at /var/lib/postgresql/data within the container.

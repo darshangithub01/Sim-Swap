@@ -1,0 +1,14 @@
+# =========================================================
+# PersistentVolumeClaim for PostgreSQL Data
+# =========================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pgdata-pvc                  # PVC name
+  namespace: sim-swap               # Namespace for PVC
+spec:
+  accessModes:
+    - ReadWriteOnce                 # Only one node can write at a time
+  resources:
+    requests:
+      storage: 5Gi                  # Request 5Gi of storage for PostgreSQL data

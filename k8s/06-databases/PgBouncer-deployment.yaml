@@ -1,0 +1,82 @@
+# =========================================================
+# Deployment for PgBouncer
+# =========================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pgbouncer
+  namespace: sim-swap
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pgbouncer
+  template:
+    metadata:
+      labels:
+        app: pgbouncer
+    spec:
+      # -------------------------------
+      # Init Containers
+      # -------------------------------
+      initContainers:
+        # Wait for Postgres to be ready
+        - name: wait-for-postgres
+          image: alpine:3.18
+          command:
+            - sh
+            - -c
+            - |
+              apk add --no-cache netcat-openbsd
+              until nc -z $POSTGRES_HOST 5432; do
+                echo "Waiting for Postgres..."
+                sleep 2
+              done
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+
+        # Render templates for PgBouncer configuration
+        - name: render-pgbouncer-config
+          image: alpine:3.18
+          command:
+            - sh
+            - -c
+            - |
+              apk add --no-cache gettext
+              envsubst < /templates/pgbouncer.ini.template > /etc/pgbouncer/pgbouncer.ini
+              envsubst < /templates/userlist.txt.template > /etc/pgbouncer/userlist.txt
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pgbouncer
+            - name: template
+              mountPath: /templates
+
+      # -------------------------------
+      # Main PgBouncer Container
+      # -------------------------------
+      containers:
+        - name: pgbouncer
+          image: edoburu/pgbouncer:latest
+          ports:
+            - containerPort: 5432
+              name: pgbouncer
+          volumeMounts:
+            - name: config
+              mountPath: /etc/pgbouncer
+          envFrom:
+            - secretRef:
+                name: postgres-secret
+
+      # -------------------------------
+      # Volumes
+      # -------------------------------
+      volumes:
+        - name: config
+          emptyDir: {}  # ephemeral storage for generated config
+        - name: template
+          configMap:
+            name: pgbouncer-config  # mount template from ConfigMap

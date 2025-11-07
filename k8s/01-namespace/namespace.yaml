@@ -1,0 +1,7 @@
+# =========================================================
+# Namespace for all sim-swap resources
+# =========================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sim-swap                     # Namespace where all deployments and services will reside

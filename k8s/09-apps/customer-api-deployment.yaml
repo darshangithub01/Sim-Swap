@@ -1,0 +1,66 @@
+# =========================================================
+# Deployment for Customer API
+# =========================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-api                 # Name of the deployment
+  namespace: sim-swap                # Namespace for deployment
+spec:
+  replicas: 1                        # Number of pod replicas
+  selector:
+    matchLabels:
+      app: customer-api              # Must match pod template labels
+  template:
+    metadata:
+      labels:
+        app: customer-api            # Pod label for selector
+      annotations:
+        # Prometheus annotations for metrics scraping
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: customer-api
+          image: customer-api:latest # Container image
+          imagePullPolicy: IfNotPresent
+
+          # -------------------------------
+          # Container Ports
+          # -------------------------------
+          ports:
+            - containerPort: 8000
+              name: http
+
+          # -------------------------------
+          # Environment Variables
+          # -------------------------------
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: PGBOUNCER_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: PGBOUNCER_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: POSTGRES_HOST
+              value: "pgbouncer.sim-swap.svc.cluster.local"
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: RL_DEFAULT
+              value: "250/second"
+            - name: RL_CHECK
+              value: "250/second"
+            - name: AUTH_ISSUER
+              value: "http://auth-server-internal:9000"
+
+

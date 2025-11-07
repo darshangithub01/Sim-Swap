@@ -1,0 +1,83 @@
+# =========================================================
+# Deployment for PostgreSQL
+# =========================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres                     # Deployment name
+  namespace: sim-swap                # Namespace for deployment
+spec:
+  replicas: 1                        # Single replica for the database
+  selector:
+    matchLabels:
+      app: postgres                  # Must match pod template labels
+  template:
+    metadata:
+      labels:
+        app: postgres                # Pod label for selector
+    spec:
+      containers:
+        - name: postgres
+          image: my-postgres:latest  # Custom Postgres image
+          imagePullPolicy: IfNotPresent
+
+          # -------------------------------
+          # Container Ports
+          # -------------------------------
+          ports:
+            - containerPort: 5432
+              name: postgres
+
+          # -------------------------------
+          # Environment Variables (from Secret)
+          # -------------------------------
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+
+          # -------------------------------
+          # Volume Mounts for Data Persistence
+          # -------------------------------
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+
+      # -------------------------------
+      # Volumes
+      # -------------------------------
+      volumes:
+        - name: pgdata
+          persistentVolumeClaim:
+            claimName: pgdata-pvc  # PVC for persistent storage
+
+---
+# =========================================================
+# Service for PostgreSQL
+# =========================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: sim-swap
+spec:
+  type: ClusterIP                    # Internal-only access
+  selector:
+    app: postgres                    # Select pods with label app=postgres
+  ports:
+    - name: postgres
+      protocol: TCP
+      port: 5432                     # Cluster IP port
+      targetPort: 5432               # Container port

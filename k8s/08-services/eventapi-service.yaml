@@ -1,0 +1,16 @@
+# =========================================================
+# ClusterIP Service for Event Service API
+# =========================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: event-service-api            # Service name
+  namespace: sim-swap                # Same namespace as deployment
+spec:
+  type: ClusterIP                    # Internal cluster service
+  selector:
+    app: event-service-api           # Selects pods with this label
+  ports:
+    - name: http
+      port: 8000                     # Service port
+      targetPort: 8000               # Container port

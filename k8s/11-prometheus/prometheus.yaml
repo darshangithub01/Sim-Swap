@@ -1,0 +1,36 @@
+# =========================================================
+# Deployment for Prometheus
+# =========================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: sim-swap
+spec:
+  replicas: 1                          # Single Prometheus instance
+  selector:
+    matchLabels:
+      app: prometheus
+  template:
+    metadata:
+      labels:
+        app: prometheus
+    spec:
+      serviceAccountName: prometheus  # Bind to Prometheus ServiceAccount
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.55.0
+          args:
+            - "--config.file=/etc/prometheus/prometheus.yml"  # Config path
+          ports:
+            - containerPort: 9090
+              name: prometheus
+              protocol: TCP
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+
+      volumes:
+        - name: config
+          configMap:
+            name: prometheus-config      # Mount Prometheus ConfigMap

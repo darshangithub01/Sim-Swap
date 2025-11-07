@@ -1,0 +1,37 @@
+# =========================================================
+# KEDA ScaledObject for Event Service API
+# =========================================================
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: event-service-api-scaledobject  # Name of the scaled object
+  namespace: sim-swap                    # Namespace where event-service-api is deployed
+spec:
+  # -------------------------------
+  # Target Deployment to scale
+  # -------------------------------
+  scaleTargetRef:
+    name: event-service-api              # Name of the Deployment to scale
+
+  # -------------------------------
+  # Minimum and Maximum Replica Counts
+  # -------------------------------
+  minReplicaCount: 1                     # Minimum number of pods
+  maxReplicaCount: 5                     # Maximum number of pods
+
+  # -------------------------------
+  # Polling and Cooldown Intervals
+  # -------------------------------
+  pollingInterval: 30                     # Interval in seconds to check metrics
+  cooldownPeriod: 60                      # Time in seconds to wait before scaling down
+
+  # -------------------------------
+  # Scaling Triggers
+  # -------------------------------
+  triggers:
+    - type: prometheus                   # Use Prometheus as metric source
+      metadata:
+        serverAddress: http://prometheus.sim-swap.svc:9090
+        metricName: http_requests_total  # Metric name to monitor
+        threshold: '35'                  # Trigger threshold for scaling
+        query: avg(rate(http_requests_total{app="event-service-api"}[1m]))  # PromQL query

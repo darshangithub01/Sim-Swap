@@ -1,0 +1,42 @@
+# =========================================================
+# Deployment for Auth Server
+# =========================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-server                  # Name of the deployment
+  namespace: sim-swap                # Namespace for deployment
+spec:
+  replicas: 1                        # Number of pod replicas
+  selector:
+    matchLabels:
+      app: auth-server               # Must match pod template labels
+  template:
+    metadata:
+      labels:
+        app: auth-server             # Pod label for selector
+    spec:
+      containers:
+        - name: auth-server
+          image: auth_service:latest # Container image
+          imagePullPolicy: IfNotPresent
+
+          # -------------------------------
+          # Container Ports
+          # -------------------------------
+          ports:
+            - containerPort: 9000
+              name: http
+
+          # -------------------------------
+          # Environment Variables
+          # -------------------------------
+          env:
+            - name: CLIENT_ID
+              value: "dummy_client_id"
+            - name: CLIENT_SECRET
+              value: "dummy_client_secret"
+            - name: REDIRECT_URI
+              value: "http://example.com/auth/callback"
+            - name: ALLOWED_SCOPES
+              value: "sim-swap:check sim-swap:retrieve-date"

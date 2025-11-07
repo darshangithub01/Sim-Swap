@@ -1,0 +1,16 @@
+# =========================================================
+# Service for Prometheus
+# =========================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: sim-swap
+spec:
+  selector:
+    app: prometheus
+  ports:
+    - name: prometheus
+      protocol: TCP
+      port: 9090
+      targetPort: 9090

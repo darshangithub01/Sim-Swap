@@ -1,0 +1,17 @@
+# =========================================================
+# ClusterIP Service for Customer API (for Ingress)
+# =========================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: customer-api-service
+  namespace: sim-swap
+spec:
+  type: ClusterIP
+  selector:
+    app: customer-api
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8000
+      targetPort: 8000

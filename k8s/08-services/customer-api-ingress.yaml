@@ -1,0 +1,21 @@
+# =========================================================
+# Ingress for External Access
+# =========================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: customer-api-ingress
+  namespace: sim-swap
+  annotations:
+    kubernetes.io/ingress.class: nginx
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: customer-api-service
+                port:
+                  number: 8000

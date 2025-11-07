@@ -1,0 +1,88 @@
+# =========================================================
+# Deployment for Event Service API
+# =========================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: event-service-api            # Name of the deployment
+  namespace: sim-swap                # Namespace in which to deploy
+spec:
+  replicas: 1                        # Number of pod replicas
+  selector:
+    matchLabels:
+      app: event-service-api         # Must match labels in pod template
+  template:
+    metadata:
+      labels:
+        app: event-service-api       # Label to identify pods
+      annotations:
+        # Prometheus annotations for metrics scraping
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      initContainers:
+        - name: wait-for-postgres
+          image: my-postgres:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              echo "Waiting for PostgreSQL to be ready..."
+              until pg_isready -h postgres -p 5432; do
+                echo "Postgres not ready yet, sleeping..."
+                sleep 3
+              done
+              echo "Postgres is ready!"
+      containers:
+        - name: event-service-api
+          image: event-service-api:latest   # Container image
+          imagePullPolicy: IfNotPresent     # Pull policy
+          
+          # -------------------------------
+          # Environment Variables
+          # -------------------------------
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_PASSWORD
+            - name: PGBOUNCER_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: PGBOUNCER_USER
+            - name: PGBOUNCER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: PGBOUNCER_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: POSTGRES_DB
+            - name: POSTGRES_HOST
+              value: "postgres"
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: PGBOUNCER_HOST
+              value: "pgbouncer"
+            - name: PGBOUNCER_PORT
+              value: "5432"
+          
+          # -------------------------------
+          # Container Ports
+          # -------------------------------
+          ports:
+            - containerPort: 8000
+              name: http
+
+          

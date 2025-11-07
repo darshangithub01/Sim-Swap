@@ -1,0 +1,16 @@
+# =========================================================
+# Service for PgBouncer
+# =========================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgbouncer
+  namespace: sim-swap
+spec:
+  selector:
+    app: pgbouncer
+  ports:
+    - name: pgbouncer
+      protocol: TCP
+      port: 5432
+      targetPort: 5432

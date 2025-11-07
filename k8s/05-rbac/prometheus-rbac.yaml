@@ -1,0 +1,48 @@
+# =========================================================
+# ServiceAccount for Prometheus
+# =========================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus                  # ServiceAccount name
+  namespace: sim-swap               # Namespace for deployment
+
+---
+# =========================================================
+# Role for Prometheus
+# Grants Prometheus access to pods, endpoints, and services
+# =========================================================
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: prometheus                  # Role name
+  namespace: sim-swap               # Namespace for role
+rules:
+  - apiGroups: [""]                  # Core API group
+    resources:
+      - pods
+      - endpoints
+      - services
+    verbs:
+      - get
+      - list
+      - watch
+
+---
+# =========================================================
+# RoleBinding for Prometheus
+# Binds the Prometheus ServiceAccount to the Role
+# =========================================================
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: prometheus                  # RoleBinding name
+  namespace: sim-swap               # Namespace for RoleBinding
+subjects:
+  - kind: ServiceAccount
+    name: prometheus
+    namespace: sim-swap
+roleRef:
+  kind: Role
+  name: prometheus
+  apiGroup: rbac.authorization.k8s.io

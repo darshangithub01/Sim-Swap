@@ -1,0 +1,36 @@
+# =========================================================
+# KEDA ScaledObject for Event Worker (Kafka-based)
+# =========================================================
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: event-worker-scaled             # Name of the scaled object
+  namespace: sim-swap                   # Namespace where event-worker is deployed
+spec:
+  # -------------------------------
+  # Target Deployment to scale
+  # -------------------------------
+  scaleTargetRef:
+    name: event-worker                  # Name of the Deployment to scale
+
+  # -------------------------------
+  # Minimum and Maximum Replica Counts
+  # -------------------------------
+  minReplicaCount: 1                     # Minimum number of pods
+  maxReplicaCount: 10                    # Maximum number of pods
+
+  # -------------------------------
+  # Cooldown period (time before scaling down)
+  # -------------------------------
+  cooldownPeriod: 60                     # Seconds to wait before scaling down
+
+  # -------------------------------
+  # Scaling Triggers
+  # -------------------------------
+  triggers:
+    - type: kafka                        # Kafka-based trigger
+      metadata:
+        bootstrapServers: kafka-internal.sim-swap.svc.cluster.local:9092    # Kafka bootstrap servers
+        consumerGroup: event-worker-group                                   # Kafka consumer group
+        topic: network-events                                               # Kafka topic to monitor
+        lagThreshold: "50"                                                  # Partition lag threshold for scaling

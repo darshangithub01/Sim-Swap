@@ -1,0 +1,15 @@
+SQLAlchemy==2.0.43
+psycopg2-binary==2.9.10
+slowapi==0.1.9
+fastapi==0.116.1
+uvicorn==0.35.0
+prometheus-fastapi-instrumentator==7.1.0
+prometheus_client==0.23.1
+python-dotenv==1.1.1
+PyJWT==2.10.1
+python-multipart==0.0.20
+cryptography==45.0.7
+requests==2.32.5
+pytest==8.4.2
+pytest-cov==7.0.0
+httpx==0.28.1

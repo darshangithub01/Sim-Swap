@@ -1,0 +1,371 @@
+openapi: 3.0.3
+info:
+  title: SIM Swap API
+  version: 1.0.0
+  description: |
+    ## Overview
+    The **SIM Swap API** allows authorized enterprise or partner systems 
+    to determine whether a mobile number (MSISDN) has recently undergone a SIM change event, 
+    and to retrieve the exact timestamp of the most recent SIM change stored in Telstra’s records.
+
+    ## What is a SIM Swap?
+    A **SIM swap** occurs when the SIM card associated with a mobile number is replaced —
+    either legitimately (e.g. user upgrades their device) or maliciously (fraudulent SIM swap attack).  
+    Fraudulent SIM swaps are a major vector for account takeover, as attackers can intercept
+    two-factor authentication (2FA) messages, password resets, and banking OTPs.
+
+    This API enables external applications — such as banks, identity verification platforms,
+    and fraud detection systems — to verify whether a SIM swap has occurred recently before
+    approving sensitive operations (e.g. high-value transactions or credential resets).
+
+    ## API Purpose
+    This Customer API provides two key capabilities:
+    - **`/check`** — Returns a boolean flag `simSwapOccurred` indicating whether any SIM-swap
+      events have been detected for the given mobile number within a configurable look-back window.
+    - **`/retrieve-date`** — Returns the exact UTC timestamp of the most recent SIM-swap event
+      recorded for a mobile number.
+
+    The backend implementation integrates with internal SIM event logs stored in Telstra’s
+    databases, performs time-window queries, enforces OAuth2 scopes, and applies per-subscriber rate limits.
+
+    ## Security & Access Control
+    - Authentication via **OAuth 2.0 Client Credentials** flow  
+      (`client_credentials` grant type) — suitable for server-to-server integration.
+    - Each request must include a **JWT Bearer token** in the `Authorization` header.
+    - The token’s scopes determine access:
+      - `sim-swap:check` → permission to call `/check`
+      - `sim-swap:retrieve-date` → permission to call `/retrieve-date`
+    - Scope enforcement and token validation are handled through shared resource-server logic.
+
+    ## Correlation & Observability
+    - The API accepts an optional `X-Correlator` header used for end-to-end tracing.
+      This value is echoed back in responses and recorded in logs for observability.
+
+    ## Rate Limiting
+    - Requests are limited based on either subscriber MSISDN or client IP via SlowAPI.
+    - When the quota is exceeded, the API returns a **429 Too Many Requests** response
+      with a **Retry-After** header.
+
+    ## Data Format and Conventions
+    - All timestamps follow **RFC3339 UTC** format (e.g. `2025-09-26T05:45:53Z`)
+    - All mobile numbers (`phoneNumber`) must use **E.164** format (e.g. `+61412345678`).
+    - Errors return consistent JSON objects with `status`, `code`, and `message`.
+
+externalDocs:
+  description: Authentication & Authorization Guide
+  url: https://github.com/Vidyut03/Sim-Swap-Project/blob/SPM-93/Documentation/authentication.md
+
+servers:
+  - url: http://localhost:30081
+    description: Local development
+
+tags:
+  - name: Retrieve-Date
+    description: Retreives sim-swap date.
+  - name: Check
+    description: Check sim-swap.
+
+paths:
+  /check:
+    post:
+      tags: [Check]
+      summary: Check if a SIM swap occurred within the monitoring period
+      description: |
+        Determines whether a SIM swap has occurred for a given `phoneNumber` within
+        a specified monitoring window (`maxAge`, in hours).  
+        The API queries event logs for recent SIM change events and returns
+        a boolean field `simSwapOccurred`.
+
+        #### Behavior
+        - Requires OAuth2 scope `sim-swap:check`.
+        - **2-legged**: include `phoneNumber` in the request body.
+        - **3-legged**: omit `phoneNumber` (derived from token claims / headers).
+        - Optional `X-Correlator` is echoed back for traceability.
+      operationId: postCheck
+      security:
+        - oauth2: [sim-swap:check]
+        - bearerAuth: []
+      parameters:
+        - name: X-Auth-Flow
+          in: header
+          schema: { type: string }
+          description: |
+            Authorization mode:
+              - `2-legged`: server-to-server (phoneNumber provided)
+              - `3-legged`: delegated (phoneNumber omitted; derived from token)
+        - name: X-Sub-MSISDN
+          in: header
+          schema:
+            type: string
+            pattern: '^\+[1-9][0-9]{4,14}$'
+          description: Optional subscriber MSISDN for delegated (3-legged) flow.
+        - name: X-Correlator
+          in: header
+          schema: { type: string }
+          description: Optional correlation ID echoed back in response.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckRequest'
+            examples:
+              checkExample:
+                summary: SIM swap check for last 72 hours
+                value:
+                  phoneNumber: '+61412345678'
+                  maxAge: 72
+      responses:
+        '200':
+          description: SIM swap evaluation result
+          headers:
+            X-Correlator:
+              description: Correlation identifier echoed back.
+              schema:
+                type: string
+                example: '123e4567-e89b-12d3-a456-426614174000'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckResponse'
+              examples:
+                swapDetected:
+                  summary: SIM swap occurred recently
+                  value: { simSwapOccurred: true }
+                noSwap:
+                  summary: No SIM swap found within window
+                  value: { simSwapOccurred: false }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /retrieve-date:
+    post:
+      tags: [Retrieve-Date]
+      summary: Retrieve the timestamp of the most recent SIM change
+      description: |
+        Retrieves the timestamp (RFC3339 UTC) of the most recent SIM change
+        recorded for a given subscriber.
+
+        #### Behavior
+        - Requires OAuth2 scope `sim-swap:retrieve-date`.
+        - **2-legged**: provide `phoneNumber`.
+        - **3-legged**: omit `phoneNumber` (derived from token).
+        - Returns `null` for `latestSimChange` if no record exists.
+      operationId: postRetrieveDate
+      security:
+        - oauth2: [sim-swap:retrieve-date]
+        - bearerAuth: []
+      parameters:
+        - name: X-Auth-Flow
+          in: header
+          schema: { type: string }
+          description: Type of authorization flow (2-legged / 3-legged).
+        - name: X-Sub-MSISDN
+          in: header
+          schema:
+            type: string
+            pattern: '^\+[1-9][0-9]{4,14}$'
+          description: Optional subscriber MSISDN header for delegated (3-legged) flows.
+        - name: X-Correlator
+          in: header
+          schema: { type: string }
+          description: Optional correlation identifier echoed back in response.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RetrieveDateRequest'
+            examples:
+              retrieveExample:
+                summary: Retrieve latest SIM change for a number
+                value: { phoneNumber: '+61456781234' }
+      responses:
+        '200':
+          description: Most recent SIM change timestamp
+          headers:
+            X-Correlator:
+              description: Correlation identifier echoed back.
+              schema:
+                type: string
+                example: '0f4a1d77-50e3-4db1-8ff5-1b2d0a13e7ce'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetrieveDateResponse'
+              examples:
+                found:
+                  summary: Recent SIM change recorded
+                  value:
+                    phoneNumber: '+61456781234'
+                    latestSimChange: '2025-09-26T05:45:53Z'
+                notFound:
+                  summary: No SIM change record found
+                  value:
+                    phoneNumber: '+61456781234'
+                    latestSimChange: null
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      description: OAuth2 Client Credentials flow used for authentication.
+      flows:
+        clientCredentials:
+          tokenUrl: https://auth.telstra.com/oauth2/token
+          scopes:
+            sim-swap:check: Access to `/check`
+            sim-swap:retrieve-date: Access to `/retrieve-date`
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    BadRequest:
+      description: Invalid argument or malformed request.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            status: 400
+            code: INVALID_ARGUMENT
+            message: Request body contains an invalid phoneNumber or parameter.
+    Unauthorized:
+      description: Authentication failure — missing, invalid, or expired JWT.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            status: 401
+            code: UNAUTHENTICATED
+            message: Missing or invalid access token.
+    Forbidden:
+      description: Valid token provided but insufficient permission scope.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            status: 403
+            code: PERMISSION_DENIED
+            message: Token lacks required scope for this resource.
+    NotFound:
+      description: No matching record or resource found.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            status: 404
+            code: NOT_FOUND
+            message: No SIM change record available.
+    Unprocessable:
+      description: Validation or service logic error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            status: 422
+            code: SERVICE_NOT_APPLICABLE
+            message: The service is not available for the provided identifier.
+    TooManyRequests:
+      description: Rate limit exceeded for the client or MSISDN.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema: { type: integer, example: 30 }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            status: 429
+            code: QUOTA_EXCEEDED
+            message: Rejected due to exceeding rate limit.
+    InternalError:
+      description: Unexpected internal server error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            status: 500
+            code: INTERNAL
+            message: Internal server error.
+
+  schemas:
+    E164Msisdn:
+      type: string
+      description: |
+        Mobile number in strict E.164 format. Must begin with a `+`.
+      pattern: '^\+[1-9][0-9]{4,14}$'
+      example: '+61412345678'
+
+    CheckRequest:
+      type: object
+      properties:
+        phoneNumber:
+          $ref: '#/components/schemas/E164Msisdn'
+        maxAge:
+          type: integer
+          minimum: 1
+          maximum: 2400
+          description: |
+            Monitoring window in hours. Defaults to 240 if omitted.
+      additionalProperties: false
+
+    CheckResponse:
+      type: object
+      required: [simSwapOccurred]
+      properties:
+        simSwapOccurred:
+          type: boolean
+          description: Whether a SIM swap occurred within the requested window.
+      additionalProperties: false
+
+    RetrieveDateRequest:
+      type: object
+      properties:
+        phoneNumber:
+          $ref: '#/components/schemas/E164Msisdn'
+      additionalProperties: false
+
+    RetrieveDateResponse:
+      type: object
+      required: [phoneNumber, latestSimChange]
+      properties:
+        phoneNumber:
+          $ref: '#/components/schemas/E164Msisdn'
+        latestSimChange:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            Timestamp of the most recent SIM change in UTC (RFC3339).
+            `null` if no SIM swap is on record.
+          example: '2025-09-26T05:45:53Z'
+      additionalProperties: false
+
+    Error:
+      type: object
+      required: [status, code, message]
+      properties:
+        status:
+          type: integer
+          example: 400
+        code:
+          type: string
+          example: INVALID_ARGUMENT
+        message:
+          type: string
+          example: Request body validation failed.
+      additionalProperties: false

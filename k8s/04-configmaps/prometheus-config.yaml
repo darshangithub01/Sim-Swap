@@ -1,0 +1,29 @@
+# =========================================================
+# ConfigMap for Prometheus Configuration
+# =========================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: sim-swap
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s           # Interval to scrape metrics
+
+    scrape_configs:
+      - job_name: 'service-api'      # Prometheus job for service APIs
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names:
+                - sim-swap            # Monitor pods in sim-swap namespace
+        relabel_configs:
+          # Only keep pods with label app=event-service-api or customer-api
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            action: keep
+            regex: (event-service-api|customer-api)
+          # Only keep containers exposing port 8000
+          - source_labels: [__meta_kubernetes_pod_container_port_number]
+            action: keep
+            regex: "8000"

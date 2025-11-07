@@ -1,0 +1,43 @@
+version: "3.9"
+
+services:
+  db:
+    build: ./database-service
+    container_name: my_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mysecret
+      POSTGRES_DB: SIM_SWAP
+    ports:
+      - "5432:5432"        # ← must NOT be under environment
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d SIM_SWAP"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  customer-api:
+    build: ./customer-api
+    container_name: customer_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      #DATABASE_URL: postgresql+psycopg2://postgres:mysecret@db:5432/SIM_SWAP
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: mysecret
+      POSTGRES_DB: SIM_SWAP
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+
+      RL_DEFAULT: 10/minute
+      RL_CHECK: 10/minute  
+    ports:
+      - "8000:8000"
+
+
+volumes:
+  pgdata:
